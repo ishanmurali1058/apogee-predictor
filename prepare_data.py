@@ -9,7 +9,7 @@ READINGS_PER_SECOND = 20
 ROWS = SECONDS * READINGS_PER_SECOND
 
 NOISE = np.array([2.0, 0.5, 0.5, 0.5, 0.01, 0.01, 0.01])
-ANSWERS = ["apogee", "apogee_time", "max_speed", "downrange", "landing_east", "landing_north"]
+ANSWERS = ["apogee", "apogee_time", "max_speed", "downrange", "landing_east", "landing_north", "cd"]
 
 rng = np.random.default_rng(0)
 

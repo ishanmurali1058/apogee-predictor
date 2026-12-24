@@ -9,9 +9,9 @@ from torch import nn
 SECONDS = 5
 BATCH_SIZE = 64
 LEARNING_RATE = 0.001
-MAX_EPOCHS = 200
-PATIENCE = 20
-ANSWERS = ["apogee", "apogee_time", "max_speed", "downrange", "landing_east", "landing_north"]
+MAX_EPOCHS = 300
+PATIENCE = 40
+ANSWERS = ["apogee", "apogee_time", "max_speed", "downrange", "landing_east", "landing_north", "cd"]
 
 torch.manual_seed(0)
 
@@ -49,6 +49,7 @@ model = nn.Sequential(
 )
 loss_function = nn.MSELoss()
 optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=0.01)
+scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.5, patience=10)
 
 train_losses = []
 val_losses = []
@@ -76,10 +77,11 @@ for epoch in range(1, MAX_EPOCHS + 1):
     model.eval()
     with torch.no_grad():
         val_loss = loss_function(model(x_val), y_val).item()
+    scheduler.step(val_loss)
 
     train_losses.append(total / len(x_train))
     val_losses.append(val_loss)
-    print(f"Epoch {epoch}: training loss {train_losses[-1]:.4f}, validation loss {val_loss:.4f}")
+    print(f"Epoch {epoch}: training loss {train_losses[-1]:.6f}, validation loss {val_loss:.6f}, learning rate {optimizer.param_groups[0]['lr']:.6f}")
 
     if val_loss < best_loss:
         best_loss = val_loss
@@ -110,7 +112,7 @@ print("\nBest epoch:", best_epoch)
 print("\nAverage error on validation flights")
 print(f"{'':15}{'Guess':>10}{'Line':>10}{'Network':>10}{'Net (train)':>13}")
 for i, name in enumerate(ANSWERS):
-    print(f"{name:15}{average_error[i]:10.1f}{line_error[i]:10.1f}{network_error[i]:10.1f}{network_train_error[i]:13.1f}")
+    print(f"{name:15}{average_error[i]:10.3f}{line_error[i]:10.3f}{network_error[i]:10.3f}{network_train_error[i]:13.3f}")
 
 plt.plot(range(1, len(train_losses) + 1), train_losses, label="Training")
 plt.plot(range(1, len(val_losses) + 1), val_losses, label="Validation")
