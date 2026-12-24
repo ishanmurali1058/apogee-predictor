@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 FOLDER = Path("data") / "full"
-SECONDS = 4
+SECONDS = 5
 READINGS_PER_SECOND = 20
 ROWS = SECONDS * READINGS_PER_SECOND
 
@@ -26,11 +26,10 @@ for table_file in sorted(FOLDER.glob("flights_*.csv")):
 
 data = pd.concat(tables, ignore_index=True)
 sensor_data = np.stack(sensor_list)
-sensor_data = sensor_data + rng.normal(size=sensor_data.shape) * NOISE
 
 heading = np.radians(data["heading"])
 known = np.column_stack([
-    data["mass"] * rng.normal(1, 0.01, len(data)),
+    data["mass"],
     data["length"],
     data["diameter"],
     data["fin_span"],
@@ -46,10 +45,15 @@ known = np.column_stack([
     data["main_height"],
 ])
 
-x = np.column_stack([sensor_data.reshape(len(data), -1), known])
+x_clean = np.column_stack([sensor_data.reshape(len(data), -1), known])
 y = data[ANSWERS].to_numpy()
 
-order = rng.permutation(len(data))
+noise_size = np.zeros(x_clean.shape[1])
+noise_size[:ROWS * 7] = np.tile(NOISE, ROWS)
+noise_size[ROWS * 7] = 0.01 * data["mass"].mean()
+x = x_clean + rng.normal(size = x_clean.shape) * noise_size
+
+order = np.random.default_rng(1).permutation(len(data))
 train_end = int(0.70 * len(data))
 val_end = int(0.85 * len(data))
 train = order[:train_end]
@@ -59,11 +63,14 @@ test = order[val_end:]
 x_mean, x_std = x[train].mean(axis=0), x[train].std(axis=0)
 y_mean, y_std = y[train].mean(axis=0), y[train].std(axis=0)
 x = ((x - x_mean) / x_std).astype(np.float32)
+x_clean = ((x_clean - x_mean) / x_std).astype(np.float32)
+noise_size = (noise_size / x_std).astype(np.float32)
 y = ((y - y_mean) / y_std).astype(np.float32)
 
 np.savez(
     Path("data") / f"prepared_{SECONDS}s.npz",
     x_train=x[train], y_train=y[train],
+    x_train_clean=x_clean[train], noise_size=noise_size,
     x_val=x[val], y_val=y[val],
     x_test=x[test], y_test=y[test],
     x_mean=x_mean, x_std=x_std,

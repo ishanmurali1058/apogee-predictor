@@ -6,7 +6,7 @@ import numpy as np
 import torch
 from torch import nn
 
-SECONDS = 4
+SECONDS = 5
 BATCH_SIZE = 64
 LEARNING_RATE = 0.001
 MAX_EPOCHS = 200
@@ -17,6 +17,8 @@ torch.manual_seed(0)
 
 file = np.load(Path("data") / f"prepared_{SECONDS}s.npz")
 x_train = torch.tensor(file["x_train"])
+x_train_clean = torch.tensor(file["x_train_clean"])
+noise_size = torch.tensor(file["noise_size"])
 y_train = torch.tensor(file["y_train"])
 x_val = torch.tensor(file["x_val"])
 y_val = torch.tensor(file["y_val"])
@@ -60,7 +62,9 @@ for epoch in range(1, MAX_EPOCHS + 1):
 
     for start in range(0, len(x_train), BATCH_SIZE):
         chosen = order[start:start + BATCH_SIZE]
-        predictions = model(x_train[chosen])
+        clean = x_train_clean[chosen]
+        noisy = clean + torch.randn_like(clean) * noise_size
+        predictions = model(noisy)
         loss = loss_function(predictions, y_train[chosen])
 
         optimizer.zero_grad()
@@ -94,6 +98,14 @@ with torch.no_grad():
 Path("models").mkdir(exist_ok=True)
 torch.save(best_weights, Path("models") / f"simple_{SECONDS}s.pt")
 
+with torch.no_grad():
+    val_predictions = model(x_val).numpy()
+np.savez(
+    Path("data") / f"results_{SECONDS}s.npz",
+    predictions=val_predictions * y_std + file["y_mean"],
+    truth=file["y_val"] * y_std + file["y_mean"],
+)
+
 print("\nBest epoch:", best_epoch)
 print("\nAverage error on validation flights")
 print(f"{'':15}{'Guess':>10}{'Line':>10}{'Network':>10}{'Net (train)':>13}")
@@ -106,4 +118,4 @@ plt.axvline(best_epoch, color="grey", linestyle="--", label="Best epoch")
 plt.xlabel("Epoch")
 plt.ylabel("Loss")
 plt.legend()
-plt.savefig("loss.png", dpi=150)
+plt.savefig(f"loss_{SECONDS}s.png", dpi=150)
